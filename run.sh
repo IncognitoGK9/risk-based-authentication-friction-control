@@ -45,8 +45,8 @@ step(){
 
 s1(){ pip install -q -r requirements.txt
       python -c "import numpy,scipy,pandas,pyarrow,sklearn,lightgbm,torch,numba,matplotlib; print('packages ok')"; }
-s2(){ bash data/download.sh; [ -f data/second/creditcard.csv ] || { echo "data/second/creditcard.csv is missing"; false; }; }
-s3(){ cd work; if [ -f sub.parquet ]; then echo "sub.parquet already here"; else python ../src/extract_rba.py ../data/rba/rba-dataset.zip sub.parquet; fi; }
+s2(){ if [ -f data/derived/sub.parquet ] || [ -f work/sub.parquet ]; then SKIP_LOGIN=1 bash data/download.sh; else bash data/download.sh; fi; [ -f data/second/creditcard.csv ] || { echo "data/second/creditcard.csv is missing"; false; }; }
+s3(){ cd work; if [ -f sub.parquet ]; then echo "sub.parquet already here"; elif [ -f ../data/derived/sub.parquet ]; then cp ../data/derived/sub.parquet sub.parquet; echo "sub.parquet taken from data/derived"; else python ../src/extract_rba.py ../data/rba/rba-dataset.zip sub.parquet; fi; }
 s4(){ cd work; rm -rf parts scores.npz; python ../src/feats.py; }
 s5(){ cd work; python -W ignore ../src/train.py; }
 s6(){ cd work; python -W ignore ../src/evalc.py > evalc.log; tail -n 3 evalc.log; }

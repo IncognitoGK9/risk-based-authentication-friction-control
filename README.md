@@ -1,23 +1,82 @@
 # Friction Control for Risk-Based Authentication: The Price of the Guarantee in Poisoned Events
 
-Code and results for the paper. Author: Zablon Ombiro, Strathmore University.
+Code, results, figures and the derived data behind the paper. Author: Zablon Ombiro, Strathmore University (zablon.ombiro@strathmore.edu).
 
-**What the paper shows.** Holding the share of legitimate logins that are challenged ("friction") at a target is easy, and several simple rules do it. The guarantee has a price in poisoned events: a rule that holds friction must raise its threshold after challenged logins that turn out to be legitimate, and an adversary who owns a few accounts can supply them (a *threshold-inflation attack*). The number of events needed is about alpha times the memory of the rule (11 for ACI, 25 for a 500-score rolling window at alpha = 0.05). Ordinary logins push the threshold the other way (the *mirror attack*). The paper measures both with poisoned logins generated from real account histories, and describes *bounded adaptive step-up* (BAS), an anti-windup controller with a per-account cap and an audit identity, together with its costs and limits. No real attack traffic was used.
+## What this project is about
 
-## Layout
-| Folder | Content |
+Risk-based authentication (RBA) decides, for every login, whether to let the user in or to ask for a second factor (a "step-up"). Operators budget for the share of **legitimate** logins that get challenged. We call this share **friction**. A fixed score threshold does not hold friction on target when user behaviour drifts, so online rules re-tune the threshold from feedback on legitimate logins. Adaptive conformal inference (ACI) is the best-known such rule, and it holds friction at the target for any score sequence.
+
+The paper asks what that guarantee costs in security.
+
+**Main findings** (5% friction target, public login data set, 1.1% user sample):
+
+- ACI held friction at 4.95-5.01%. Challenging logins at random gives 5.05%, so friction on target is **no evidence of security**.
+- A rule that holds friction must **raise its threshold after challenged logins that prove legitimate**, and an attacker with a few accounts can supply them (*threshold inflation*). The number of poisoned events needed is about **alpha times the memory of the rule**: 11 for ACI, 25 for a 500-score rolling window, 90 to 468 for monthly recalibration at alpha = 0.05 (the *cost law*).
+- With 25 poisoned logins drawn from real account histories, next-day detection of a geo-targeted attacker fell from 0.89 to 0.16 under ACI. Ordinary logins from many accounts (the *mirror attack*) raised friction from 5.3% to 18%.
+- **Bounded adaptive step-up (BAS)** is an anti-windup version of ACI with a per-account cap and an audit identity. Under the same attack it kept detection at 0.74 at friction 4.29-4.57%. It does not help against an adversary with many accounts.
+- All attackers are **simulated**; no real attack traffic was available. The guarantee is a control loop that needs anti-windup and audit, not a certificate.
+
+## Repository layout
+
+| Path | Content |
 |---|---|
-| `src/` | data preparation (`extract_rba.py`, `feats.py`), scorers (`train.py`), rules, attack and BAS (`ctrl.py`, `poison.py`, `experiments.py`, `robustness.py`, `card.py`), checks (`theory_checks.py`, `realism.py`, `burnin.py`, `compare.py`), figures (`make_figures.py`) |
-| `results/` | result files behind every table of the paper |
-| `figures/` | Figures 1-4 |
-| `data/` | download script and notes; the data sets themselves are not stored here |
-
-## Reproduce
-    bash run.sh
-The script shows `[step k/15]` with timing, keeps a Mac awake, stops at the first error and, when run again, skips the steps already finished (`--from N` starts at step N, `--fresh` redoes everything). It downloads the two public data sets (1.1 GB and 150 MB), builds the features, trains five scorers with three seeds, runs all experiments and compares the outcome with `results/`. Allow about an hour on a laptop after the download, CPU only; `compare.py` checks the re-run against `results/` with tolerances taken from the seed variation of the learned scorers.
+| `src/` | The whole pipeline: `extract_rba.py` (user sample), `feats.py` (features, simulated attackers S1-S4, poisoned logins), `train.py` (five scorers), `evalc.py`, `experiments.py`, `poison.py`, `ctrl.py` (rules and BAS), `robustness.py`, `theory_checks.py`, `realism.py`, `burnin.py`, `card.py` (second data set), `make_figures.py`, `compare.py` |
+| `results/` | One JSON file per experiment group; every table and number in the paper is read from these |
+| `figures/` | Figures 1-4 of the paper |
+| `data/` | `download.sh` for the public data sets, `README.md` with sources and checksums, and `derived/` with the data produced from them (below) |
+| `run.sh` | Runs the whole pipeline step by step and compares the outcome with `results/` |
+| `requirements.txt` | Pinned package versions |
 
 ## Data
-Login Data Set for Risk-Based Authentication (Wiefling et al., CC BY 4.0; feature values are synthetic) and the ULB credit-card fraud data (Database Contents License). See `data/README.md`.
+
+Two public data sets are used. Neither is copied here in full (the login data is 1.1 GB compressed); `data/README.md` gives the sources, licences and checksums, and `data/download.sh` fetches and verifies them.
+
+1. **Login Data Set for Risk-Based Authentication** (Wiefling et al., CC BY 4.0): 31.3 million real single-sign-on logins with synthesised feature values (IP, user agent and round-trip time are artificial).
+2. **ULB credit-card fraud data** (284,807 transactions, Database Contents License): used as a second data set.
+
+**Derived data included in this repository (`data/derived/`)**
+
+| File | Size | What it is | How it was made |
+|---|---|---|---|
+| `sub.parquet` | 14 MB | 345,299 login events of 86,396 users: every user whose id is a multiple of 50, plus every user with a confirmed account takeover; columns `ts, uid, rtt, ip, country, asn, ua, browser, os, device, succ, attip, ato` | `src/extract_rba.py` applied to the login data set |
+| `feats.npz` | 28 MB | 490,677 rows: feature matrix `X`, the user's last 15 logins `S`, and metadata `M`, including the **simulated attackers S1-S4** and the **poisoned logins** | `src/feats.py` applied to `sub.parquet` |
+
+`sub.parquet` is a subset of the login data set and keeps its CC BY 4.0 licence (attribution: Wiefling et al.). With it you do not need the 1.1 GB download.
+
+**How the simulated data is created** (`src/feats.py`; fixed random seeds 0 and 1):
+
+- *S1*: a login from an attacker IP with a random user agent. *S2*: a new IP in the victim's usual country. *S3*: as S2 with the victim's usual browser, operating system and device. *S4*: a replay of one of the victim's earlier logins, which no login feature can separate from the user. Each is attached to a sample of real legitimate logins and inherits that login's round-trip time.
+- *Poison*: P1 is a login from a new IP, country, ASN, browser and device for an account of the attacked stratum; P2 a new IP in the account's usual country with a new device; P0 an ordinary login of the account (used for the mirror attack). They are built by the same feature code as every other login, from accounts that have real histories in the data.
+
+Checksums: `sub.parquet` md5 `33ddd583b8ea67dc436966723bf973f7`, `feats.npz` md5 `3a3db1fbc9a11b75f0d0cd693091d02f`.
+
+## Reproduce
+
+Needs Python 3, a laptop CPU (no GPU), about 4 GB of RAM and about 1 GB of free disk when you use the included sample (a full download of the login data needs about 12 GB).
+
+    git clone https://github.com/IncognitoGK9/risk-based-authentication-friction-control
+    cd risk-based-authentication-friction-control
+    bash run.sh
+
+`run.sh` creates a virtual environment, installs the pinned packages, and runs 15 steps, printing `[step k/15]` with its usual duration. In order: packages; data (it downloads only the credit-card file when `data/derived/sub.parquet` is present); user sample; features and attackers; training the five scorers with three seeds; AUC and calibration tables; poisoning experiments; identity, delay, contamination and cost-law checks; rule comparison; robustness over seeds, attack times and BAS settings; the card-transaction data; real versus simulated attackers; a cold-start check; the four figures; and a comparison with `results/`. The whole run takes roughly one to two hours.
+
+Options: `bash run.sh --from 8` starts at step 8, `bash run.sh --fresh` redoes everything. A finished step is skipped on the next run, and a step is redone if its script changed. The log is `work/run.log`.
+
+**What "reproduced" means here.** The last step runs `src/compare.py`, which compares your `work/*.json` with the committed `results/*.json` using tolerances taken from the spread over the three training seeds. The exact identities (the friction identity and the audit identity) must match to 1e-3. Friction of the learned scorers may differ by a few hundredths of a point, because neural-network and tree training are not bit-identical across machines. It exits with an error if any number is outside tolerance.
+
+Software used: Python 3.9+, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, pyarrow 26.0.1, scikit-learn 1.9.1, lightgbm 4.7.0, torch 2.15.0, numba 0.68.1, matplotlib 3.11.2 (CPU only).
+
+## Limitations
+
+- The attackers and the poisoned logins are simulated; real attack traffic was not available.
+- The login data set's feature values are synthetic and must not be used in production systems.
+- Only 29 confirmed account takeovers fall in the test period, so detection rates against them have wide intervals.
+- The results use a 1.1% user sample of the login data and one second data set (card transactions) with a different notion of history.
+
+## Citing
+
+See `CITATION.cff`. Related earlier work by the author: Ombiro, *Mobile-based multi-factor authentication scheme for mobile banking*, MSc thesis, University of Nairobi, 2016.
 
 ## Licence
-MIT for the code (see `LICENSE`). The figures in `figures/` are licensed CC BY 4.0.
+
+Code: MIT (see `LICENSE`). Figures: CC BY 4.0. Data sets keep their own licences (see `data/README.md`).
