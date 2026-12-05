@@ -20,4 +20,4 @@ The script shows `[step k/15]` with timing, keeps a Mac awake, stops at the firs
 Login Data Set for Risk-Based Authentication (Wiefling et al., CC BY 4.0; feature values are synthetic) and the ULB credit-card fraud data (Database Contents License). See `data/README.md`.
 
 ## Licence
-MIT for the code (see `LICENSE`).
+MIT for the code (see `LICENSE`). The figures in `figures/` are licensed CC BY 4.0.
