@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the paper and this repository."
+title: "Friction Control for Risk-Based Authentication: The Price of the Guarantee in Poisoned Events"
+type: software
+authors:
+  - family-names: Ombiro
+    given-names: Zablon
+    email: zablon.ombiro@strathmore.edu
+    affiliation: Strathmore University
+license: MIT
+repository-code: "https://github.com/IncognitoGK9/risk-based-authentication-friction-control"
+keywords: [risk-based authentication, step-up authentication, adaptive conformal inference, feedback poisoning, threshold inflation, distribution shift, user friction, account takeover]
