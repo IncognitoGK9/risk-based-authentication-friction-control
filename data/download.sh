@@ -10,9 +10,7 @@ with open(sys.argv[1],'rb') as f:
 print(sys.argv[1], 'OK' if h.hexdigest()==sys.argv[2] else 'MD5 MISMATCH '+h.hexdigest()); sys.exit(0 if h.hexdigest()==sys.argv[2] else 1)
 P
 }
-if [ -z "${SKIP_LOGIN:-}" ]; then
 [ -f rba/rba-dataset.zip ] || curl -L -o rba/rba-dataset.zip "https://zenodo.org/api/records/6782156/files/rba-dataset.zip/content"
 chk rba/rba-dataset.zip cc1b1078b3929650e6c08678caffcc57
-fi
 [ -f second/creditcard.csv ] || curl -L -o second/creditcard.csv "https://storage.googleapis.com/download.tensorflow.org/data/creditcard.csv"
 chk second/creditcard.csv e90efcb83d69faf99fcab8b0255024de
